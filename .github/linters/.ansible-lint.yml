@@ -1,0 +1,19 @@
+---
+# ansible-lint configuration - see
+# https://docs.ansible.com/projects/lint/configuring/
+
+# The strictest profile, the one Galaxy's certification asks for.
+profile: production
+
+exclude_paths:
+  - .cache/
+  - .venv/
+  - .github/
+
+skip_list:
+  # ansible-lint 26.11 accepts requires_ansible only up to >=2.19.0, the
+  # releases its table knows; meta/runtime.yml names the oldest release the
+  # roles are tested on, which is newer.
+  - meta-runtime[unsupported-version]
+  # semantic-release writes CHANGELOG.md with the first release.
+  - galaxy[no-changelog]

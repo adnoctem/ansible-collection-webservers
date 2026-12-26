@@ -1,0 +1,14 @@
+# Identifiers that are correct here are allowed one by one, each with a
+# comment saying why, never by a blanket pattern - a broad rule would also
+# hide real typos in real words.
+
+[files]
+# ASCII-armored OpenPGP keys are base64, in which typos finds "words" that
+# are only byte sequences. The keys are checked by fingerprint, not by eye.
+extend-exclude = ["*.asc"]
+
+[default.extend-identifiers]
+# ANC_GITHUB_TOKEN is the organization's release identity: ANC is Ad Noctem
+# Collective, not a misspelling of AND.
+ANC = "ANC"
+ANC_GITHUB_TOKEN = "ANC_GITHUB_TOKEN"

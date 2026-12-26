@@ -1,0 +1,85 @@
+exclude: (.*CHANGELOG.md$)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+    hooks:
+      - id: check-yaml
+        args: ["--allow-multiple-documents"]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # frozen: v0.50.1
+    hooks:
+      - id: markdownlint
+        args: ["-c", ".github/linters/.markdown-lint.yml"]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+        args: ["--offline", "--no-progress", "-c", ".github/linters/zizmor.yaml"]
+
+  - repo: https://github.com/crate-ci/typos
+    rev: 530a344fe896d73d3051f14d9985d10463c95fba # frozen: v1.53.0
+    hooks:
+      - id: typos
+        # pre-commit passes every file by name, and typos applies its
+        # extend-exclude to named files only with --force-exclude.
+        args: ["--config", ".github/linters/.typos.toml", "--force-exclude"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: "Scan for potentially leaked secret values using 'gitleaks'"
+        args: ["--config=.github/linters/.gitleaks.toml", "--redact=100"]
+
+  # Shell sources
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1
+    hooks:
+      - id: shellcheck
+        name: "Lint Shell files with 'shellcheck'"
+        args: ["-x", "--rcfile=.github/linters/.shellcheckrc"]
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: f610ff2b04f2e83e576ee003a985cff981e338fe # frozen: v3.15.0-1
+    hooks:
+      - id: shfmt
+        name: "Format Shell files with 'shfmt'"
+
+  # Ansible: the roles, their argument specifications and the Molecule
+  # playbooks. ansible-lint also runs yamllint with rules that agree with
+  # Prettier. It installs tests/requirements.yml into .cache/ first.
+  - repo: https://github.com/ansible/ansible-lint
+    rev: b5609548ec49df35aabb89b6cb71de8f398cd195 # frozen: v26.11.1
+    hooks:
+      - id: ansible-lint
+        name: "Lint Ansible content with 'ansible-lint'"
+        args: ["-c", ".github/linters/.ansible-lint.yml"]
+
+  # Local hooks
+  - repo: local
+    hooks:
+      - id: prettier-format
+        name: "Format Markdown, JSON and YAML files with Prettier"
+        # The print width is set here rather than in a Prettier configuration
+        # file, so that no file exists only to carry one option.
+        # renovate: datasource=npm depName=prettier
+        entry: bun x prettier@3.10.3 --write --print-width 120
+        language: system
+        files: \.(md|json|ya?ml)$
+        # Without this, pre-commit can batch matched files across several
+        # parallel invocations; concurrent 'bun x' processes then race to
+        # resolve/install the same 'prettier' package into a cold cache,
+        # which fails with "could not determine executable to run for
+        # package prettier" on the losing side.
+        require_serial: true
