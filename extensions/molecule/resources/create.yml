@@ -15,6 +15,11 @@
     # the images' READMEs do, fails on Docker Desktop, whose cgroup tree has
     # no directory for the container.
     #
+    # systemd-binfmt and the binfmt_misc mount are masked: binfmt_misc is not
+    # namespaced, so an interpreter a test system registers, such as the
+    # python3.13 entry Debian ships, would land in the kernel the Docker host
+    # and every other container share.
+    #
     # /var/lib/docker and /var/lib/containerd are volumes, so a Docker Engine
     # under test stores its images outside the container's overlay file
     # system.
@@ -28,7 +33,11 @@
         command:
           - /bin/sh
           - -c
-          - '[ "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs ] || umount /sys/fs/cgroup; exec /lib/systemd/systemd'
+          - >-
+            for unit in systemd-binfmt.service proc-sys-fs-binfmt_misc.automount proc-sys-fs-binfmt_misc.mount;
+            do ln -sf /dev/null "/etc/systemd/system/$unit"; done;
+            [ "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs ] || umount /sys/fs/cgroup;
+            exec /lib/systemd/systemd
         volumes:
           - /var/lib/docker
           - /var/lib/containerd
