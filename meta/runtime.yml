@@ -1,2 +1,6 @@
 ---
-requires_ansible: '>=2.11.0'  # Use '>=2.9.10' instead, if needed
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The oldest ansible-core release the roles are tested on.
+requires_ansible: ">=2.21.0"
