@@ -6,7 +6,7 @@
 header = """
 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Ansible_logo.svg/195px-Ansible_logo.svg.png" alt="Ansible Logo" align="right" height="240" width="195"/>
 
-# Ansible Collection - <APPLICATION>\n
+# Ansible Collection - Web servers\n
 ## CHANGELOG\n
 """
 # template for the changelog body
@@ -30,13 +30,13 @@ trim = true
 footer = """
 ---
 
-* **Source**: [](https://github.com/fmjstudios/<PROJECT>)
+* **Source**: [ansible-collection-webservers](https://github.com/adnoctem/ansible-collection-webservers)
 * **License**: MIT
-* **Author**: FMJ Studios
+* **Author**: Ad Noctem Collective
 
 <div align="center">
 
-  **[fmj.studio](https://fmj.studio)**
+  **[Ad Noctem Collective](https://github.com/adnoctem)**
 
 </div>
 """

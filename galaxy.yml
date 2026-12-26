@@ -1,11 +1,11 @@
 ---
-namespace: fmjstudios
+namespace: adnoctem
 name: webservers
 version: 0.0.1
 readme: README.md
 authors:
-  - Maximilian Gindorfer <info@fmj.dev>
-description: Ansible Collection for server setup and configuration
+  - Maximilian Gindorfer <info@mvprowess.com>
+description: Ansible collection for web servers
 license_file: "LICENSE"
 tags:
   - webserver
@@ -19,10 +19,10 @@ tags:
   - caddy
 dependencies:
   community.crypto: ">=2.14.0"
-repository: http://example.com/repository
-documentation: http://docs.example.com
-homepage: https://fmj.dev
-issues: http://example.com/issue/tracker
+repository: https://github.com/adnoctem/ansible-collection-webservers
+documentation: https://github.com/adnoctem/ansible-collection-webservers
+homepage: https://github.com/adnoctem
+issues: https://github.com/adnoctem/ansible-collection-webservers/issues
 build_ignore:
   - .gitignore
   - LICENSE
