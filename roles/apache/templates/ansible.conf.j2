@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+
+ServerTokens {{ 'OS' if apache_server_tokens else 'Prod' }}
+ServerSignature {{ 'On' if apache_server_tokens else 'Off' }}
+TraceEnable Off
+{% if apache_extra_config | length > 0 %}
+
+{{ apache_extra_config | trim }}
+{% endif %}

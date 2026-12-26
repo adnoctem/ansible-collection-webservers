@@ -1,0 +1,30 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The releases the role is tested on, by distribution and codename.
+__apache_supported_releases:
+  Debian:
+    - trixie
+  Ubuntu:
+    - noble
+    - resolute
+
+__apache_conf_dir: /etc/apache2
+
+# Checks one file against the configuration in use, with its modules.
+__apache_check_file: apache2ctl -t -c "Include %s"
+
+# The modules every site may use; ssl and http2 are added for TLS sites.
+__apache_modules: [rewrite, headers, proxy, proxy_http]
+__apache_tls_modules: [ssl, http2]
+
+# A value Apache reads as one token, without expansion by mod_rewrite.
+__apache_token_pattern: '^[^\s"''\\#<>$%]+$'
+__apache_name_pattern: '^(\*\.)?([A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\.)*[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$'
+
+__apache_present_sites: >-
+  {{ apache_sites | rejectattr('state', 'defined') | list
+     + apache_sites | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}
+__apache_absent_sites: "{{ apache_sites | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
+__apache_uses_tls: "{{ __apache_present_sites | selectattr('tls_certificate', 'defined') | list | length > 0 }}"

@@ -1,0 +1,98 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+argument_specs:
+  main:
+    short_description: Install Apache and serve redirects and reverse proxies
+    description:
+      - Installs the Apache HTTP Server from the distribution, enables the modules the sites need, writes one file per
+        site in C(/etc/apache2/sites-available/), enables it, and reloads Apache when they change.
+      - Apache checks each file before it replaces the one in use, and the whole configuration before the reload.
+      - A site redirects, proxies to one backend, or serves what O(apache_sites[].extra_config) says. The role does not
+        set up PHP or other application servers.
+      - Supports Debian 13 and Ubuntu 24.04 and 26.04 with systemd, and stops with a message on any other system.
+    author:
+      - Ad Noctem Collective
+    options:
+      apache_server_tokens:
+        type: bool
+        default: false
+        description:
+          - Name the Apache version and system in error pages and the C(Server) header.
+      apache_extra_config:
+        type: str
+        default: ""
+        description:
+          - Directives added to the server configuration as they are written.
+      apache_default_server:
+        type: bool
+        default: true
+        description:
+          - Disable the distribution's default site and refuse requests on port 80 for names no site serves.
+      apache_sites:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The sites, one file each in C(/etc/apache2/sites-available/), enabled in C(sites-enabled/). A site that is
+            not listed is left as it is.
+          - Give a site O(apache_sites[].redirect), O(apache_sites[].proxy_pass) or O(apache_sites[].extra_config).
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - The file name without C(.conf), made of letters, digits, dots, hyphens and underscores.
+          server_names:
+            type: list
+            elements: str
+            default: []
+            description:
+              - The host names the site answers for, the first being its C(ServerName). A leading C(*.) matches every
+                subdomain.
+          redirect:
+            type: str
+            description:
+              - Redirect every request to this http or https URL, such as C(https://www.example.com).
+          redirect_code:
+            type: int
+            choices: [301, 302, 307, 308]
+            default: 301
+            description:
+              - The status code of the redirect. V(301) and V(308) are permanent, which browsers remember.
+          redirect_keep_path:
+            type: bool
+            default: true
+            description:
+              - Append the request's path and query to the redirect target.
+          proxy_pass:
+            type: str
+            description:
+              - Pass every request to this http or https URL, such as C(http://127.0.0.1:8080), with the original host,
+                the C(X-Forwarded-*) headers and WebSocket upgrades.
+          tls_certificate:
+            type: path
+            description:
+              - The certificate chain, such as C(/etc/letsencrypt/live/www/fullchain.pem). With it the site is served
+                on port 443, and port 80 redirects to HTTPS.
+          tls_certificate_key:
+            type: path
+            description:
+              - The private key of O(apache_sites[].tls_certificate).
+          acme_webroot:
+            type: path
+            description:
+              - Serve C(/.well-known/acme-challenge/) on port 80 from this directory, for certbot's webroot
+                challenge.
+          extra_config:
+            type: str
+            default: ""
+            description:
+              - Directives added to the site's C(VirtualHost) blocks as they are written.
+          state:
+            type: str
+            choices: [present, absent]
+            default: present
+            description:
+              - V(absent) disables the site and removes its file.

@@ -1,0 +1,21 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Install Apache
+  ansible.builtin.apt:
+    name: apache2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Before the sites are written, so that their check finds the directives
+# the modules add. ssl is enabled only with a TLS site: without one, its
+# listener on port 443 would stop Apache from starting.
+- name: Enable the modules the sites use
+  ansible.builtin.command:
+    argv: [a2enmod, --quiet, "{{ item }}"]
+  register: __apache_module
+  changed_when: __apache_module.stdout is search('Enabling module')
+  loop: "{{ __apache_modules + (__apache_tls_modules if __apache_uses_tls else []) }}"
+  notify: Restart Apache

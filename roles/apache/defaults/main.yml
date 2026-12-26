@@ -1,0 +1,16 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Name the Apache version in error pages and the Server header.
+apache_server_tokens: false
+
+# Directives added to the server configuration as they are written.
+apache_extra_config: ""
+
+# Refuse requests for names no site serves, instead of answering them with
+# the first site.
+apache_default_server: true
+
+# The sites to serve. See the argument specification for the keys of each.
+apache_sites: []

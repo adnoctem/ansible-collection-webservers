@@ -1,0 +1,62 @@
+# {{ ansible_managed }}
+{% set tls = item['tls_certificate'] is defined %}
+{% set acme_root = item['acme_webroot'] | default('') | regex_replace('/$', '') %}
+{% macro names() %}
+    ServerName {{ item['server_names'][0] }}
+{% if item['server_names'] | length > 1 %}
+    ServerAlias {{ item['server_names'][1:] | join(' ') }}
+{% endif %}
+{% endmacro %}
+{% macro acme() %}
+{% if acme_root | length > 0 %}
+    Alias /.well-known/acme-challenge/ {{ acme_root }}/.well-known/acme-challenge/
+    <Directory {{ acme_root }}/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+
+{% endif %}
+{% endmacro %}
+{% macro body(scheme, with_acme) %}
+{% if item['redirect'] is defined %}
+    RewriteEngine On
+{% if with_acme %}
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+{% endif %}
+    RewriteRule ^ {{ item['redirect'] | regex_replace('/$', '') }}{{ '%{REQUEST_URI}' if item['redirect_keep_path'] | default(true) else '/?' }} [R={{ item['redirect_code'] | default(301) }},L]
+{% elif item['proxy_pass'] is defined %}
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "{{ scheme }}"
+    RequestHeader set X-Real-IP "%{REMOTE_ADDR}s"
+{% if with_acme %}
+    ProxyPass /.well-known/acme-challenge/ !
+{% endif %}
+    ProxyPass / {{ item['proxy_pass'] | regex_replace('/$', '') }}/ upgrade=websocket
+    ProxyPassReverse / {{ item['proxy_pass'] | regex_replace('/$', '') }}/
+{% endif %}
+{% if item['extra_config'] | default('') | length > 0 %}
+
+    {{ item['extra_config'] | trim | indent(4) }}
+{% endif %}
+{% endmacro %}
+<VirtualHost *:80>
+{{ names() }}
+{{ acme() }}{% if tls %}
+    RewriteEngine On
+{% if acme_root | length > 0 %}
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+{% endif %}
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+{% else %}
+{{ body('http', acme_root | length > 0) }}{% endif %}
+</VirtualHost>
+{% if tls %}
+
+<VirtualHost *:443>
+{{ names() }}
+    Protocols h2 http/1.1
+    SSLEngine on
+    SSLCertificateFile {{ item['tls_certificate'] }}
+    SSLCertificateKeyFile {{ item['tls_certificate_key'] }}
+
+{{ body('https', false) }}</VirtualHost>
+{% endif %}

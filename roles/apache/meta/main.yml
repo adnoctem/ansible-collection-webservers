@@ -1,0 +1,23 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+galaxy_info:
+  author: Ad Noctem Collective
+  description: Install Apache and serve redirects and reverse proxies
+  license: MIT
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+    - name: Ubuntu
+      versions:
+        - noble
+        - resolute
+  galaxy_tags:
+    - apache
+    - web
+    - proxy
+
+dependencies: []

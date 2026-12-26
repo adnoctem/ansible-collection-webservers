@@ -1,0 +1,8 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Everything else comes from ../config.yml.
+ansible:
+  playbooks:
+    prepare: prepare.yml

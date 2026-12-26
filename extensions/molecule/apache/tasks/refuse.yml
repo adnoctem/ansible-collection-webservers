@@ -1,0 +1,23 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Included by ../verify.yml for each site the role must refuse.
+- name: Apply the role with a site it must refuse
+  block:
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: adnoctem.webservers.apache
+      vars:
+        apache_sites: "{{ __verify_sites }}"
+
+    - name: Fail because the role accepted the site
+      ansible.builtin.fail:
+        msg: The role accepted a site it must refuse.
+  rescue:
+    - name: Check that the role stopped at the site check
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task['name'] == 'Stop if a site is malformed'
+        fail_msg: The role stopped at "{{ ansible_failed_task['name'] }}" instead.
+        quiet: true

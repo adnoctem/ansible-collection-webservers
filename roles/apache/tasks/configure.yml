@@ -1,0 +1,115 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Named so that it loads after the distribution's security.conf, whose
+# settings it overrides.
+- name: Write the server settings
+  ansible.builtin.template:
+    src: ansible.conf.j2
+    dest: "{{ __apache_conf_dir }}/conf-available/zz-ansible.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ __apache_check_file }}"
+  notify: Reload Apache
+
+- name: Enable the server settings
+  ansible.builtin.file:
+    src: ../conf-available/zz-ansible.conf
+    dest: "{{ __apache_conf_dir }}/conf-enabled/zz-ansible.conf"
+    state: link
+  notify: Reload Apache
+
+# The distribution's welcome page, which answers for every unknown name.
+- name: Disable the distribution's default site
+  ansible.builtin.file:
+    path: "{{ __apache_conf_dir }}/sites-enabled/000-default.conf"
+    state: absent
+  when: apache_default_server
+  notify: Reload Apache
+
+# Apache answers a name no site serves with the first site that listens on
+# the port; this one sorts first and refuses.
+- name: Write the site for unknown names
+  ansible.builtin.template:
+    src: default.conf.j2
+    dest: "{{ __apache_conf_dir }}/sites-available/000-ansible-default.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ __apache_check_file }}"
+  when: apache_default_server
+  notify: Reload Apache
+
+- name: Enable the site for unknown names
+  ansible.builtin.file:
+    src: ../sites-available/000-ansible-default.conf
+    dest: "{{ __apache_conf_dir }}/sites-enabled/000-ansible-default.conf"
+    state: link
+  when: apache_default_server
+  notify: Reload Apache
+
+- name: Disable the site for unknown names
+  ansible.builtin.file:
+    path: "{{ __apache_conf_dir }}/sites-enabled/000-ansible-default.conf"
+    state: absent
+  when: not apache_default_server
+  notify: Reload Apache
+
+- name: Create the webroots for the ACME challenge
+  ansible.builtin.file:
+    path: "{{ item['acme_webroot'] }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ __apache_present_sites | selectattr('acme_webroot', 'defined') | list }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: Write the sites
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "{{ __apache_conf_dir }}/sites-available/{{ item['name'] }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ __apache_check_file }}"
+  loop: "{{ __apache_present_sites }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  notify: Reload Apache
+
+- name: Enable the sites
+  ansible.builtin.file:
+    src: ../sites-available/{{ item['name'] }}.conf
+    dest: "{{ __apache_conf_dir }}/sites-enabled/{{ item['name'] }}.conf"
+    state: link
+  loop: "{{ __apache_present_sites }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  notify: Reload Apache
+
+- name: Remove the sites marked absent
+  ansible.builtin.file:
+    path: "{{ __apache_conf_dir }}/{{ item[1] }}/{{ item[0]['name'] }}.conf"
+    state: absent
+  loop: "{{ __apache_absent_sites | product(['sites-enabled', 'sites-available']) | list }}"
+  loop_control:
+    label: "{{ item[1] }}/{{ item[0]['name'] }}"
+  notify: Reload Apache
+
+# The files passed one by one; together they can still clash. A failure
+# here stops the role before the reload, so Apache keeps serving what it
+# has loaded.
+- name: Check the whole configuration
+  ansible.builtin.command:
+    argv: [apache2ctl, -t]
+  changed_when: false
+
+- name: Keep Apache running and enabled at boot
+  ansible.builtin.systemd_service:
+    name: apache2.service
+    state: started
+    enabled: true

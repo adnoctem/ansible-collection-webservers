@@ -1,0 +1,176 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Verify the sites
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    # Apache's own answer; a proxied one carries the backend's header.
+    - name: Read the Server header of a refused request
+      ansible.builtin.uri:
+        url: http://unknown.example/
+        status_code: 403
+      register: __verify_server
+
+    - name: Check that Apache names neither its version nor the system
+      ansible.builtin.assert:
+        that:
+          - __verify_server.server == 'Apache'
+        quiet: true
+
+    - name: Request a path from the redirecting site
+      ansible.builtin.uri:
+        url: http://old.example/some/path?q=1
+        follow_redirects: none
+        status_code: 301
+      register: __verify_redirect
+
+    - name: Check that the redirect keeps the path
+      ansible.builtin.assert:
+        that:
+          - __verify_redirect.location == 'https://new.example/some/path?q=1'
+        quiet: true
+
+    - name: Request the proxied site
+      ansible.builtin.uri:
+        url: http://app.example/hello
+        return_content: true
+      register: __verify_proxy
+
+    - name: Check what the backend received
+      ansible.builtin.assert:
+        that:
+          - __verify_proxy.json.path == '/hello'
+          - __verify_proxy.json.headers['Host'] == 'app.example'
+          - __verify_proxy.json.headers['X-Forwarded-Proto'] == 'http'
+          - __verify_proxy.json.headers['X-Real-IP'] == '127.0.0.1'
+          - __verify_proxy.json.headers['X-Forwarded-For'] == '127.0.0.1'
+        quiet: true
+
+    # certbot creates the directory when it writes a challenge.
+    - name: Create the challenge directory
+      ansible.builtin.file:
+        path: /srv/acme/.well-known/acme-challenge
+        state: directory
+        mode: "0755"
+
+    - name: Place an ACME challenge file
+      ansible.builtin.copy:
+        dest: /srv/acme/.well-known/acme-challenge/molecule-token
+        content: molecule-token-content
+        mode: "0644"
+
+    - name: Request the challenge through the proxied site
+      ansible.builtin.uri:
+        url: http://app.example/.well-known/acme-challenge/molecule-token
+        return_content: true
+      register: __verify_challenge
+
+    - name: Check that Apache served the file rather than the backend
+      ansible.builtin.assert:
+        that:
+          - __verify_challenge.content == 'molecule-token-content'
+        quiet: true
+
+    - name: Request the TLS site over HTTP
+      ansible.builtin.uri:
+        url: http://secure.example/x
+        follow_redirects: none
+        status_code: 301
+      register: __verify_upgrade
+
+    # Verified against the test certificate, not with verification off.
+    - name: Request the TLS site over HTTPS
+      ansible.builtin.uri:
+        url: https://secure.example/tls
+        ca_path: /etc/ssl/molecule/cert.pem
+        return_content: true
+      register: __verify_tls
+
+    - name: Check the redirect to HTTPS and the proxied answer
+      ansible.builtin.assert:
+        that:
+          - __verify_upgrade.location == 'https://secure.example/x'
+          - __verify_tls.json.path == '/tls'
+          - __verify_tls.json.headers['X-Forwarded-Proto'] == 'https'
+        quiet: true
+
+    - name: Request a name no site serves
+      ansible.builtin.uri:
+        url: http://unknown.example/
+        status_code: 403
+
+    - name: Ask systemd whether Apache is enabled
+      ansible.builtin.command: # noqa: command-instead-of-module
+        argv: [systemctl, is-enabled, apache2.service]
+      changed_when: false
+
+- name: Verify that a broken site leaves the configuration in use
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Read the proxied site's file
+      ansible.builtin.slurp:
+        src: /etc/apache2/sites-available/app.conf
+      register: __verify_before
+
+    - name: Apply the role with a directive Apache does not know
+      block:
+        - name: Apply the role
+          ansible.builtin.include_role:
+            name: adnoctem.webservers.apache
+          vars:
+            apache_sites:
+              - name: app
+                server_names: [app.example]
+                proxy_pass: http://127.0.0.1:8080
+                extra_config: NotADirective On
+
+        - name: Fail because the role accepted the site
+          ansible.builtin.fail:
+            msg: The role wrote a site Apache cannot load.
+      rescue:
+        - name: Read the file after the failed run
+          ansible.builtin.slurp:
+            src: /etc/apache2/sites-available/app.conf
+          register: __verify_after
+
+        - name: Request the proxied site after the failed run
+          ansible.builtin.uri:
+            url: http://app.example/still
+            return_content: true
+          register: __verify_still
+
+        - name: Check that the old file and Apache stayed as they were
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Write the sites'
+              - __verify_after.content == __verify_before.content
+              - __verify_still.json.path == '/still'
+            quiet: true
+
+- name: Verify the refusals
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Run the role with each input it must refuse
+      ansible.builtin.include_tasks: tasks/refuse.yml
+      loop:
+        - - name: both
+            server_names: [a.example]
+            redirect: https://b.example
+            proxy_pass: http://127.0.0.1:1
+        - - name: inject
+            server_names: [a.example]
+            redirect: "https://b.example/$1"
+        - - name: ../escape
+            server_names: [a.example]
+            redirect: https://b.example
+        - - name: half
+            server_names: [a.example]
+            redirect: https://b.example
+            tls_certificate: /etc/ssl/molecule/cert.pem
+      loop_control:
+        loop_var: __verify_sites
+        label: "{{ __verify_sites[0]['name'] }}"
