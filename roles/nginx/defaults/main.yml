@@ -1,0 +1,24 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# nginx.org's apt repository and the branch to install: mainline, which
+# nginx recommends, or stable.
+nginx_apt_repository_url: https://nginx.org/packages
+nginx_branch: mainline
+nginx_apt_signing_key: "{{ lookup('ansible.builtin.file', 'nginx.asc') }}"
+
+nginx_worker_processes: auto
+nginx_worker_connections: 1024
+nginx_server_tokens: false
+nginx_client_max_body_size: 64m
+nginx_ipv6: true
+
+# Directives added to the http block as they are written.
+nginx_http_extra_config: ""
+
+# Answer requests for names no site serves by closing the connection.
+nginx_default_server: true
+
+# The sites to serve. See the argument specification for the keys of each.
+nginx_sites: []

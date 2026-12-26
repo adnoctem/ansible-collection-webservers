@@ -1,0 +1,90 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Wait for the test systems to boot
+  ansible.builtin.import_playbook: ../resources/prepare.yml
+
+# A backend to proxy to, a certificate for the TLS site, and the test names
+# pointing at the system itself.
+- name: Prepare a backend and a certificate
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Install openssl and Python
+      ansible.builtin.apt:
+        name: [ca-certificates, openssl, python3]
+        state: present
+        update_cache: true
+
+    - name: Point the test names at the system itself
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: 127.0.0.1 old.example app.example secure.example unknown.example
+        unsafe_writes: true
+
+    # It answers with the request headers it received, so the verify can
+    # check what the web server passed on.
+    - name: Write the backend
+      ansible.builtin.copy:
+        dest: /srv/backend.py
+        mode: "0644"
+        content: |
+          import http.server
+          import json
+
+
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  body = json.dumps({"path": self.path, "headers": dict(self.headers)}).encode()
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+
+
+          http.server.HTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+
+    - name: Write a unit for the backend
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/molecule-backend.service
+        mode: "0644"
+        content: |
+          [Service]
+          ExecStart=/usr/bin/python3 /srv/backend.py
+
+    - name: Start the backend
+      ansible.builtin.systemd_service:
+        name: molecule-backend.service
+        state: started
+        daemon_reload: true
+
+    - name: Create the certificate directory
+      ansible.builtin.file:
+        path: /etc/ssl/molecule
+        state: directory
+        mode: "0755"
+
+    - name: Create a self-signed certificate for secure.example
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - req
+          - -x509
+          - -newkey
+          - ec
+          - -pkeyopt
+          - ec_paramgen_curve:P-256
+          - -nodes
+          - -days
+          - "2"
+          - -subj
+          - /CN=secure.example
+          - -addext
+          - subjectAltName=DNS:secure.example
+          - -keyout
+          - /etc/ssl/molecule/key.pem
+          - -out
+          - /etc/ssl/molecule/cert.pem
+        creates: /etc/ssl/molecule/cert.pem

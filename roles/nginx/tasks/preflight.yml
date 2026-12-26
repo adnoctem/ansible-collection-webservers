@@ -1,0 +1,73 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Stop unless the host runs a supported release with systemd
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['service_mgr'] == 'systemd'
+      - ansible_facts['distribution_release'] in __nginx_supported_releases.get(ansible_facts['distribution'], [])
+    fail_msg: >-
+      The nginx role supports Debian 13 (trixie) and Ubuntu 24.04 (noble) and 26.04 (resolute) with systemd. This
+      host runs {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      ({{ ansible_facts['distribution_release'] }}) with {{ ansible_facts['service_mgr'] }}.
+    quiet: true
+
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+
+# nginx.org's package would replace it, and the sites in its
+# sites-enabled/ would stop being served.
+- name: Stop if the distribution's nginx is installed
+  ansible.builtin.assert:
+    that:
+      - __nginx_distribution_packages | select('in', ansible_facts['packages']) | list | length == 0
+    fail_msg: >-
+      The distribution's nginx is installed ({{ __nginx_distribution_packages | select('in', ansible_facts['packages'])
+      | join(', ') }}). The role installs nginx.org's package, which uses /etc/nginx/conf.d/ instead of sites-enabled/.
+      Move the sites into nginx_sites and remove the distribution's packages first. Nothing was changed.
+    quiet: true
+
+- name: Stop if site names repeat
+  ansible.builtin.assert:
+    that:
+      - nginx_sites | map(attribute='name') | unique | length == nginx_sites | length
+    fail_msg: Each site in nginx_sites needs a name of its own. Nothing was changed.
+    quiet: true
+
+- name: Stop if a site is malformed
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+      - item['name'] != '00-ansible-default'
+      - __nginx_absent or item['server_names'] | default([]) | length > 0
+      - item['server_names'] | default([]) | reject('match', __nginx_name_pattern) | list | length == 0
+      - __nginx_absent or (item['redirect'] is defined) + (item['proxy_pass'] is defined) == 1
+        or (item['redirect'] is not defined and item['proxy_pass'] is not defined and item['extra_config'] | default('') | length > 0)
+      - item['redirect'] | default('https://x') is match('^https?://') and item['redirect'] | default('https://x') is match(__nginx_token_pattern)
+      - item['proxy_pass'] | default('http://x') is match('^https?://') and item['proxy_pass'] | default('http://x') is match(__nginx_token_pattern)
+      - (item['tls_certificate'] is defined) == (item['tls_certificate_key'] is defined)
+      - item['tls_certificate'] | default('/x') is match('^/') and item['tls_certificate'] | default('/x') is match(__nginx_token_pattern)
+      - item['tls_certificate_key'] | default('/x') is match('^/') and item['tls_certificate_key'] | default('/x') is match(__nginx_token_pattern)
+      - item['acme_webroot'] | default('/x') is match('^/') and item['acme_webroot'] | default('/x') is match(__nginx_token_pattern)
+    fail_msg: >-
+      Site {{ item['name'] }} needs a file name of letters, digits, dots, hyphens and underscores, at least one server
+      name, exactly one of redirect and proxy_pass or else extra_config, http or https URLs, and a certificate and key
+      given together as absolute paths. Nothing was changed.
+    quiet: true
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  vars:
+    __nginx_absent: "{{ item['state'] | default('present') == 'absent' }}"
+
+- name: Stop if a global setting is malformed
+  ansible.builtin.assert:
+    that:
+      - nginx_worker_processes is match('^(auto|[1-9][0-9]*)$')
+      - nginx_client_max_body_size is match('^[0-9]+[kKmMgG]?$')
+      - nginx_apt_repository_url is match('^https://[^\s]+$')
+    fail_msg: >-
+      nginx_worker_processes is auto or a number, nginx_client_max_body_size a size such as 64m, and
+      nginx_apt_repository_url an https:// URL. Nothing was changed.
+    quiet: true

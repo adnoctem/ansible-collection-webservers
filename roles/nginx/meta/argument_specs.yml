@@ -1,0 +1,133 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+argument_specs:
+  main:
+    short_description: Install nginx from nginx.org and serve redirects and reverse proxies
+    description:
+      - Installs nginx from nginx.org's apt repository, with the signing key shipped in the role, writes the main
+        configuration and one file per site in C(/etc/nginx/conf.d/), and reloads nginx when they change.
+      - nginx checks each file before it replaces the one in use, and the whole configuration before the reload.
+      - A site redirects, proxies to one backend, or serves what O(nginx_sites[].extra_config) says. The role does not
+        set up PHP or other application servers.
+      - Supports Debian 13 and Ubuntu 24.04 and 26.04 with systemd, and stops with a message on any other system or
+        when the distribution's nginx is installed.
+    author:
+      - Ad Noctem Collective
+    options:
+      nginx_apt_repository_url:
+        type: str
+        default: https://nginx.org/packages
+        description:
+          - The base URL of nginx.org's apt repository, or of a mirror of it.
+      nginx_branch:
+        type: str
+        choices: [mainline, stable]
+        default: mainline
+        description:
+          - The nginx branch to install. nginx recommends V(mainline), which receives every fix first.
+      nginx_apt_signing_key:
+        type: str
+        default: The key in the role's files/nginx.asc
+        description:
+          - The ASCII-armored keys apt trusts for nginx.org's repository, and for it only.
+      nginx_worker_processes:
+        type: str
+        default: auto
+        description:
+          - The number of worker processes, or V(auto) for one per CPU.
+      nginx_worker_connections:
+        type: int
+        default: 1024
+        description:
+          - The connections each worker process accepts at once.
+      nginx_server_tokens:
+        type: bool
+        default: false
+        description:
+          - Name the nginx version in error pages and the C(Server) header.
+      nginx_client_max_body_size:
+        type: str
+        default: 64m
+        description:
+          - The largest request body nginx accepts, such as an upload, in nginx's size notation.
+      nginx_ipv6:
+        type: bool
+        default: true
+        description:
+          - Listen on IPv6 as well as IPv4.
+      nginx_http_extra_config:
+        type: str
+        default: ""
+        description:
+          - Directives added to the C(http) block as they are written.
+      nginx_default_server:
+        type: bool
+        default: true
+        description:
+          - Close connections for names no site serves, on port 80 and, without a certificate, on port 443.
+      nginx_sites:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The sites, one file each in C(/etc/nginx/conf.d/). A site that is not listed is left as it is.
+          - Give a site O(nginx_sites[].redirect), O(nginx_sites[].proxy_pass) or O(nginx_sites[].extra_config).
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - The file name without C(.conf), made of letters, digits, dots, hyphens and underscores.
+          server_names:
+            type: list
+            elements: str
+            default: []
+            description:
+              - The host names the site answers for. A leading C(*.) matches every subdomain.
+          redirect:
+            type: str
+            description:
+              - Redirect every request to this http or https URL, such as C(https://www.example.com).
+          redirect_code:
+            type: int
+            choices: [301, 302, 307, 308]
+            default: 301
+            description:
+              - The status code of the redirect. V(301) and V(308) are permanent, which browsers remember.
+          redirect_keep_path:
+            type: bool
+            default: true
+            description:
+              - Append the request's path and query to the redirect target.
+          proxy_pass:
+            type: str
+            description:
+              - Pass every request to this http or https URL, such as C(http://127.0.0.1:8080), with the headers that
+                name the client and the original host and scheme, and WebSocket upgrades.
+          tls_certificate:
+            type: path
+            description:
+              - The certificate chain, such as C(/etc/letsencrypt/live/www/fullchain.pem). With it the site is served
+                on port 443, and port 80 redirects to HTTPS.
+          tls_certificate_key:
+            type: path
+            description:
+              - The private key of O(nginx_sites[].tls_certificate).
+          acme_webroot:
+            type: path
+            description:
+              - Serve C(/.well-known/acme-challenge/) on port 80 from this directory, for certbot's webroot
+                challenge.
+          extra_config:
+            type: str
+            default: ""
+            description:
+              - Directives added to the site's C(server) block as they are written.
+          state:
+            type: str
+            choices: [present, absent]
+            default: present
+            description:
+              - V(absent) removes the site's file.

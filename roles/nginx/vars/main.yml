@@ -1,0 +1,34 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The releases the role is tested on, by distribution and codename.
+__nginx_supported_releases:
+  Debian:
+    - trixie
+  Ubuntu:
+    - noble
+    - resolute
+
+__nginx_conf_dir: /etc/nginx
+__nginx_sites_dir: /etc/nginx/conf.d
+__nginx_check_site: /usr/local/sbin/ansible-nginx-check-site
+
+# The packages of the distribution's nginx, whose layout differs from
+# nginx.org's and which nginx.org's package replaces.
+__nginx_distribution_packages:
+  - nginx-common
+  - nginx-core
+  - nginx-full
+  - nginx-light
+  - nginx-extras
+
+# A value nginx reads as one token: no whitespace, quotes, semicolons or
+# braces.
+__nginx_token_pattern: '^[^\s;{}"''\\#]+$'
+__nginx_name_pattern: '^(\*\.)?([A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\.)*[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$'
+
+__nginx_present_sites: >-
+  {{ nginx_sites | rejectattr('state', 'defined') | list
+     + nginx_sites | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}
+__nginx_absent_sites: "{{ nginx_sites | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"

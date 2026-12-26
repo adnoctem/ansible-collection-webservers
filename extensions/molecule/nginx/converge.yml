@@ -1,0 +1,26 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Converge
+  hosts: molecule
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Apply the nginx role
+      ansible.builtin.include_role:
+        name: adnoctem.webservers.nginx
+      vars:
+        nginx_sites:
+          - name: old
+            server_names: [old.example]
+            redirect: https://new.example/
+          - name: app
+            server_names: [app.example]
+            proxy_pass: http://127.0.0.1:8080
+            acme_webroot: /srv/acme
+          - name: secure
+            server_names: [secure.example]
+            proxy_pass: http://127.0.0.1:8080
+            tls_certificate: /etc/ssl/molecule/cert.pem
+            tls_certificate_key: /etc/ssl/molecule/key.pem

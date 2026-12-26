@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+# Requests for names no site serves: the connection is closed without an
+# answer, and a TLS handshake is refused without presenting a certificate.
+
+server {
+    listen 80 default_server;
+{% if nginx_ipv6 %}
+    listen [::]:80 default_server;
+{% endif %}
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+{% if nginx_ipv6 %}
+    listen [::]:443 ssl default_server;
+{% endif %}
+    server_name _;
+    ssl_reject_handshake on;
+}

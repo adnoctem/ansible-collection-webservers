@@ -1,0 +1,12 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Check the host and the sites before any change
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Install nginx from nginx.org
+  ansible.builtin.import_tasks: install.yml
+
+- name: Write and check the configuration
+  ansible.builtin.import_tasks: configure.yml

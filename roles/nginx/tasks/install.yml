@@ -1,0 +1,58 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# ansible.builtin.deb822_repository needs python3-debian on the host.
+- name: Install what the repository setup needs
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - python3-debian
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The keys are written into the sources file itself, so apt trusts them for
+# this repository only and nothing is downloaded on the host before it is
+# checked.
+- name: Add nginx.org's apt repository
+  ansible.builtin.deb822_repository:
+    name: nginx
+    types: deb
+    uris: "{{ nginx_apt_repository_url }}{{ '/mainline' if nginx_branch == 'mainline' else '' }}/{{ ansible_facts['distribution'] | lower }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: nginx
+    signed_by: "{{ nginx_apt_signing_key }}"
+  register: __nginx_repository
+
+# The distributions carry an nginx of their own, sometimes with a higher
+# version number.
+- name: Prefer nginx.org's packages
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/99nginx
+    content: |
+      # Written by the adnoctem.webservers.nginx role.
+      Package: *
+      Pin: origin nginx.org
+      Pin: release o=nginx
+      Pin-Priority: 900
+    owner: root
+    group: root
+    mode: "0644"
+  register: __nginx_preferences
+
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: "{{ __nginx_repository is changed or __nginx_preferences is changed }}"
+
+# A plain shell script, so the check needs nothing the role does not
+# install.
+- name: Install the script that checks a site's file on its own
+  ansible.builtin.copy:
+    src: check-site.sh
+    dest: "{{ __nginx_check_site }}"
+    owner: root
+    group: root
+    mode: "0755"
