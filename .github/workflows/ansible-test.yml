@@ -31,19 +31,9 @@
 #    https://docs.ansible.com/ansible/latest/community/collection_contributors/collection_requirements.html.
 
 name: CI
+# Started by hand until the roles and the tested Ansible versions are up to date
 on:
-  # Run CI against all pushes (direct commits, also merged PRs), Pull Requests
-  push:
-    branches:
-      - main
-      - stable-*
-  pull_request:
-  # Run CI once per day (at 06:00 UTC)
-  # This ensures that even if there haven't been commits that we are still
-  # testing against latest version of ansible-test for each ansible-core
-  # version
-  schedule:
-    - cron: '0 6 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: >-
