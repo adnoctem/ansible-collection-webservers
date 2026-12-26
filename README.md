@@ -1,17 +1,42 @@
-<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Ansible_logo.svg/195px-Ansible_logo.svg.png" alt="Ansible Logo" align="right" height="240" width="195"/>
+# Ansible collection: Web servers
 
-# Ansible collection - _APPLICATION_
+Ansible collection for web servers, published as `adnoctem.webservers`.
 
-Ansible collection for _application_.
+> [!WARNING]
+> The roles date from 2023 and have not been tested since. Do not use them on a server yet.
 
-## ⚡️ Quickstart
+## Roles
 
-__TBA__
+| Role     | What it does                                                                      |
+| -------- | --------------------------------------------------------------------------------- |
+| `apache` | Installs and configures the Apache HTTP Server with its modules and virtual hosts |
+| `nginx`  | Installs and configures Nginx with its virtual hosts                              |
 
-## 🧩 Modules / Roles
+The repository still contains older roles that will be removed: `apache-OLD`.
 
-__TBA__
+## Installation
 
-## ⚠️ Notes
+The collection is not on Ansible Galaxy yet. Install it from this repository:
 
-__TBA__
+```shell
+ansible-galaxy collection install git+ssh://git@github.com/adnoctem/ansible-collection-webservers.git,main
+```
+
+## Usage
+
+```yaml
+- hosts: all
+  become: true
+  roles:
+    - role: adnoctem.webservers.apache
+```
+
+The variables of a role and their default values are in its `defaults/main.yml`.
+
+## Contributing
+
+See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for the commit message format.
+
+## License
+
+[MIT](LICENSE)
