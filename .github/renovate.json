@@ -1,0 +1,68 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":enablePreCommit"],
+  "assignees": ["MVProwess"],
+  "ansible-galaxy": {
+    "enabled": false,
+    "description": "tests/requirements.yml pins each collection to a Git commit with its release in a comment, which the regex manager below keeps current. The built-in manager does not understand a commit as a version and would propose the same update a second time."
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "14 days",
+      "description": "A major action release waits two weeks before it is proposed, which is about how long a first patch release takes to appear. The action that performs releases is the wrong place to be first. Minor and patch updates are not delayed."
+    },
+    {
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["ansible-core"],
+      "rangeStrategy": "update-lockfile",
+      "description": "Each ansible-core dependency group in pyproject.toml is a tested release series. Renovate refreshes the lock within a series; adding a new series and dropping the oldest is a decision, because Molecule supports only the latest two."
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["extensions/molecule/inventory.yml"],
+      "groupName": "molecule test images",
+      "schedule": ["before 6am on monday"],
+      "description": "The test system images are rebuilt often upstream. One weekly pull request with all three new digests is enough, and Testing runs every scenario on them before it can merge."
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The test system images in the Molecule inventory, pinned by digest behind their tag.",
+      "managerFilePatterns": ["/^extensions/molecule/inventory\\.yml$/"],
+      "matchStrings": [
+        "molecule_image: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The collections the tests take from Git, pinned to a commit with its release tag in a comment.",
+      "managerFilePatterns": ["/^tests/requirements\\.yml$/"],
+      "matchStrings": [
+        "name: (?<packageName>https://github\\.com/[^\\s]+?\\.git)\\s+type: git\\s+version: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "git-tags",
+      "depNameTemplate": "{{{replace 'https://github.com/' '' (replace '.git' '' packageName)}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "The Prettier version the prettier-format hook runs through 'bun x', annotated with a '# renovate:' comment. :enablePreCommit updates the hook repositories' revisions but not a version inside a local hook's entry.",
+      "managerFilePatterns": ["/^\\.pre-commit-config\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?) depName=(?<depName>\\S+)\\s*\\n\\s*entry: bun x prettier@(?<currentValue>[0-9][^\\s]*)"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The libsh release the Release workflow installs, with the commit its tag points at, from which the installer is fetched. Both are updated together, so the installer and the library it installs are the same release.",
+      "managerFilePatterns": ["/^\\.github/workflows/release\\.yaml$/"],
+      "matchStrings": ["LIBSH_VERSION: (?<currentValue>[0-9][^\\s]*)\\s+LIBSH_COMMIT: (?<currentDigest>[0-9a-f]{40})"],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "adnoctem/libsh",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}
