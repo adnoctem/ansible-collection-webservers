@@ -1,0 +1,23 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The test systems, one container each. Every scenario gets its own set,
+# named molecule-<scenario>-<host>, so roles never see each other's changes.
+#
+# The images start systemd. They are pinned by digest; Renovate proposes new
+# ones.
+all:
+  children:
+    molecule:
+      hosts:
+        debian13:
+          molecule_image: docker.io/geerlingguy/docker-debian13-ansible:latest@sha256:8c2ffbd54a202e5e94e391796354fc1b0d0cfa0c13ad3bc95bc1755efd653135
+        ubuntu2404:
+          molecule_image: docker.io/geerlingguy/docker-ubuntu2404-ansible:latest@sha256:1429b3dd5fa4d141105cd24aa2e07c13927da4e68291ba37b1c035ea67556a85
+        ubuntu2604:
+          molecule_image: docker.io/geerlingguy/docker-ubuntu2604-ansible:latest@sha256:c19147b326a2ac7ef53c48da97354cee5fc705d396e038595a653fc46c238b6a
+      vars:
+        ansible_connection: community.docker.docker
+        ansible_host: "molecule-{{ lookup('ansible.builtin.env', 'MOLECULE_SCENARIO_NAME') }}-{{ inventory_hostname }}"
+        ansible_python_interpreter: /usr/bin/python3

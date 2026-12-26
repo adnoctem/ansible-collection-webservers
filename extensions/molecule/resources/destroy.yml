@@ -1,0 +1,17 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Remove the test containers
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    # With their anonymous volumes, which would otherwise pile up with every
+    # run.
+    - name: Remove the container of each test system
+      community.docker.docker_container:
+        name: "{{ hostvars[item]['ansible_host'] }}"
+        state: absent
+        force_kill: true
+        keep_volumes: false
+      loop: "{{ groups['molecule'] }}"

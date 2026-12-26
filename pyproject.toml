@@ -1,0 +1,26 @@
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The development tools of the collection, locked in uv.lock. Nothing here is
+# part of the collection itself; galaxy.yml describes that.
+[project]
+name = "ansible-collection-webservers"
+version = "0.0.0"
+description = "Development and test tools of the adnoctem.webservers Ansible collection"
+# ansible-core 2.21 runs on Python 3.12 to 3.14 and 2.22 on 3.13 to 3.15;
+# 3.13 and 3.14 run both.
+requires-python = ">=3.13,<3.15"
+dependencies = []
+
+[dependency-groups]
+# requests is what community.docker's modules talk to the Docker API with.
+test = ["molecule==26.12.0", "requests==2.34.2"]
+# One group per tested ansible-core release. They conflict, so exactly one is
+# chosen per run; the Makefile's ANSIBLE_CORE selects it.
+ansible-core-2-21 = ["ansible-core>=2.21.7,<2.22"]
+ansible-core-2-22 = ["ansible-core>=2.22.1,<2.23"]
+
+[tool.uv]
+package = false
+default-groups = ["test", "ansible-core-2-22"]
+conflicts = [[{ group = "ansible-core-2-21" }, { group = "ansible-core-2-22" }]]

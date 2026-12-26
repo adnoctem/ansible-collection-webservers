@@ -1,0 +1,14 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Tests the test systems rather than a role: that each container boots
+# systemd as the role scenarios expect. A role scenario that fails here
+# first is failing because of its environment.
+scenario:
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - verify
+    - destroy

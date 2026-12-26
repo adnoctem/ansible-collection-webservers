@@ -1,0 +1,18 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Collections the tests need and the roles do not. Molecule's prerun and
+# ansible-lint install them from here into .cache/.
+collections:
+  # The Molecule playbooks start the test containers with its
+  # docker_container module and reach them with its docker connection. Taken
+  # from Git at the release's commit, so a test run does not depend on
+  # Galaxy being reachable.
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
+  # community.docker's own dependency, from Git for the same reason.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5

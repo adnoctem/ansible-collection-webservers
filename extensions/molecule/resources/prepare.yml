@@ -1,0 +1,21 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Wait for the test systems to boot
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    # `degraded` counts as booted: systemd-modules-load fails in a container,
+    # because it cannot load kernel modules, and that is all it means here.
+    # No module reports the state of the system as a whole.
+    - name: Wait until systemd has finished starting the system # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: systemctl is-system-running --wait
+      register: __molecule_system_state
+      changed_when: false
+      failed_when: __molecule_system_state.stdout not in ['running', 'degraded']
+
+    - name: Update the apt cache
+      ansible.builtin.apt:
+        update_cache: true

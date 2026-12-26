@@ -1,0 +1,32 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Imported first by every playbook in tests/runner/. They change the kernel
+# and the packet filter of the machine they run on, which is acceptable only
+# on a GitHub-hosted runner: a virtual machine of its own that is thrown away
+# after the job. Anywhere else - a workstation, WSL, a container, a
+# self-hosted runner - the play stops before its first change.
+- name: Refuse to run anywhere but on a GitHub-hosted runner
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  tasks:
+    - name: Read whether the machine is a container
+      ansible.builtin.stat:
+        path: /.dockerenv
+      register: __runner_dockerenv
+
+    - name: Stop unless this is a GitHub-hosted runner's own virtual machine
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'GITHUB_ACTIONS') == 'true'
+          - lookup('ansible.builtin.env', 'RUNNER_ENVIRONMENT') == 'github-hosted'
+          - ansible_facts['virtualization_role'] != 'host'
+          - ansible_facts['virtualization_type'] not in ['docker', 'podman', 'container', 'containerd', 'lxc', 'wsl']
+          - "'microsoft-standard' not in ansible_facts['kernel']"
+          - not __runner_dockerenv.stat.exists
+        fail_msg: >-
+          The playbooks in tests/runner/ change the kernel and the packet filter of the machine they run on and run
+          only on a GitHub-hosted runner. Use the Molecule scenarios everywhere else.
+        quiet: true

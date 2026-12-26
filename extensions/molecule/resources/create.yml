@@ -1,0 +1,37 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Start the test containers
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    # Privileged with a private cgroup namespace, so systemd can manage its
+    # own cgroup tree without reaching the host's. The images declare
+    # /sys/fs/cgroup as a volume, which covers the cgroup2 file system Docker
+    # mounts there; systemd then finds no cgroup2, falls back to cgroup v1 and
+    # exits with 255. The command unmounts the volume when it is in the way
+    # and then starts systemd. Binding the host's /sys/fs/cgroup instead, as
+    # the images' READMEs do, fails on Docker Desktop, whose cgroup tree has
+    # no directory for the container.
+    #
+    # /var/lib/docker and /var/lib/containerd are volumes, so a Docker Engine
+    # under test stores its images outside the container's overlay file
+    # system.
+    - name: Start a container per test system
+      community.docker.docker_container:
+        name: "{{ hostvars[item]['ansible_host'] }}"
+        image: "{{ hostvars[item]['molecule_image'] }}"
+        state: started
+        privileged: true
+        cgroupns_mode: private
+        command:
+          - /bin/sh
+          - -c
+          - '[ "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs ] || umount /sys/fs/cgroup; exec /lib/systemd/systemd'
+        volumes:
+          - /var/lib/docker
+          - /var/lib/containerd
+        labels:
+          org.adnoctem.molecule.scenario: "{{ lookup('ansible.builtin.env', 'MOLECULE_SCENARIO_NAME') }}"
+      loop: "{{ groups['molecule'] }}"

@@ -1,0 +1,29 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Verify the test systems
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Read the cgroup file system and the failed units
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+      loop:
+        - stat --file-system --format %T /sys/fs/cgroup
+        - systemctl list-units --state failed --plain --no-legend --output json
+      register: __verify_system
+      changed_when: false
+
+    # systemd-modules-load cannot load kernel modules in a container and is
+    # the only unit allowed to have failed; it is why Debian 13 and Ubuntu
+    # 26.04 report `degraded`.
+    - name: Check that systemd manages the system on cgroup v2
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['service_mgr'] == 'systemd'
+          - __verify_system.results[0].stdout == 'cgroup2fs'
+          - __verify_failed_units | difference(['systemd-modules-load.service']) | length == 0
+        fail_msg: "Failed units: {{ __verify_failed_units | join(', ') }}"
+      vars:
+        __verify_failed_units: "{{ __verify_system.results[1].stdout | from_json | map(attribute='unit') | list }}"
