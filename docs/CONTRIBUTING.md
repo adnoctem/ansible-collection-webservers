@@ -1,128 +1,151 @@
-# Commit Message Format
+# Ad Noctem Collective - `ansible-collection-webservers` Repository Contributing Guidelines
 
-This specification is inspired by and supersedes the **AngularJS commit message format**.
+How to build, test and change `ansible-collection-webservers`. Read the [Architecture][architecture] for how the project is put together.
 
-We have very precise rules over how our Git commit messages must be formatted.
-This format leads to **easier to read commit history**.
+## 🧰 Prerequisites
 
-Each commit message consists of a **header**, a **body**, and a **footer**.
+- [pre-commit][precommit] and [Bun][bun], for the hooks every commit runs.
+- [uv][uv], which installs the locked test tools and a Python between 3.13 and 3.14 if none is installed.
+- [Docker][docker], for the test systems. Docker Desktop with WSL 2 and Docker Engine on Linux both work.
+- [libsh][libsh] 0.8.0, for `scripts/release-create.sh`. Testing and building do not need it.
 
-```html
+The release script takes its option parsing, logging and prerequisite checks from libsh and finds it through `LIBSH_DIR`. It reports a missing or
+incompatible installation itself. Install the pinned release rather than `main`, because libsh is 0.x and its minor releases may break compatibility;
+the Release workflow installs the same version:
 
-<header>
-    <BLANK LINE>
-        <body>
-        <BLANK LINE>
-            <footer>
+```shell
+curl -fsSL https://raw.githubusercontent.com/adnoctem/libsh/v0.8.0/bin/install | bash -s -- --version v0.8.0
+export PATH="${HOME}/.local/bin:${PATH}"
+export LIBSH_DIR="$(libman path)"
+scripts/release-create.sh --check-prerequisites
 ```
 
-The `header` is mandatory and must conform to the [Commit Message Header](#commit-header) format.
+## 🗂️ Repository Layout
 
-The `body` is mandatory for all commits except for those of type "docs".
-When the body is present it must be at least 20 characters long and must conform to
-the [Commit Message Body](#commit-body) format.
+| Path                     | Holds                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `roles/`                 | One directory per role                                                 |
+| `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role |
+| `tests/requirements.yml` | The collections the tests need                                         |
+| `tests/runner/`          | Playbooks that only a GitHub-hosted runner may run                     |
+| `scripts/`               | Release tooling                                                        |
+| `docs/`                  | The documents, this one included                                       |
+| `.github/`               | Workflows, linter configuration and the Renovate configuration         |
 
-The `footer` is optional. The [Commit Message Footer](#commit-footer) format describes what the footer is used for and
-the structure it must have.
+## ⚒️ Building and Testing
 
-#### <a name="commit-header"></a>Commit Message Header
+Run `make help` for every target. `make env` sets up the development environment and `make teardown` removes it; `make lint` and `make format` run the
+linting and formatting hooks. Before committing, run `pre-commit run --all-files`, and run it again after a hook modifies files until two runs in a row are
+clean.
 
-```
-<type>(<scope>): <short summary>
-  │       │             │
-  │       │             └─⫸ Summary in present tense. Not capitalized. No period at the end.
-  │       │
-  │       └─⫸ Commit Scope: collections|roles|make|scripts|docs
-  │
-  └─⫸ Commit Type: feat|fix|docs|refactor|test|chore|build|ci
-```
+| Task                                         | Command                                               |
+| -------------------------------------------- | ----------------------------------------------------- |
+| Install the test tools and the Git hook      | `make env`                                            |
+| Test every scenario with ansible-core 2.22   | `make test`                                           |
+| Test one scenario with ansible-core 2.21     | `make test SCENARIO=nginx ANSIBLE_CORE=2.21`          |
+| Test every scenario on every tested release  | `make test-all`                                       |
+| Build the collection archive into `dist/`    | `make build`                                          |
+| Run `tests/runner/`, on a GitHub runner only | `make test-runner`                                    |
+| Check a release without changing anything    | `scripts/release-create.sh --version 0.2.0 --dry-run` |
 
-The `<type>` and `<summary>` fields are mandatory, the `(<scope>)` field is optional.
+A scenario starts its containers, `molecule-<scenario>-<system>`, and removes them with their volumes at the end, also when it fails. `make test`
+keeps everything Ansible and Molecule install in `.cache/`; `make teardown` deletes it with `.venv/`. The first run pulls the three test images,
+which take about 5 GB of disk space once unpacked.
 
-##### Type
+To look into a failing scenario, run its steps one by one, which leaves the containers running:
 
-Must be one of the following:
-
-* **feat**: New features
-* **fix**: Bug fixes
-* **docs**: Documentation changes
-* **refactor**: Code changes which neither add features nor fix bugs
-* **test**: Adding tests or improving upon existing tests
-* **chore**: Miscellaneous maintenance tasks which can generally be ignored
-* **build**: Changes or improvements to the build system or to the projects dependencies (_supported Scopes_: `make`)
-* **ci**: Changes to CI configuration files and scripts (_supported Scopes_: `actions`)
-
-##### Scopes
-
-The following is the list of supported scopes:
-
-* `collections` - Changes affecting a multitude of collections at once
-* `collection/*` - Changes affecting single collections
-* `roles` - Changes affecting a multitude of roles at once
-* `role/*` - Changes affecting single roles
-* `make`
-* `scripts`
-* `docs`
-
-##### Summary
-
-Use the summary field to provide a succinct description of the change:
-
-* use the imperative, present tense: "change" not "changed" nor "changes"
-* don't capitalize the first letter
-* no dot (.) at the end
-
-#### <a name="commit-body"></a>Commit Message Body
-
-Just as in the summary, use the imperative, present tense: "fix" not "fixed" nor "fixes".
-
-Explain the motivation for the change in the commit message body. This commit message should explain _why_ you are
-making the change.
-You can include a comparison of the previous behavior with the new behavior in order to illustrate the impact of the
-change.
-
-#### <a name="commit-footer"></a>Commit Message Footer
-
-The footer can contain information about breaking changes and deprecations and is also the place to reference GitHub
-issues, Jira tickets, and other PRs that this commit closes or is related to.
-For example:
-
-```
-BREAKING CHANGE: <breaking change summary>
-<BLANK LINE>
-<breaking change description + migration instructions>
-<BLANK LINE>
-<BLANK LINE>
-Fixes #<issue number>
+```shell
+make env
+export ANSIBLE_HOME="$PWD/.cache/ansible"
+uv run molecule converge --scenario-name nginx
+docker exec --interactive --tty molecule-nginx-debian13 bash
+uv run molecule destroy --scenario-name nginx
 ```
 
-or
+## ➕ Adding a Role
 
+1. Create `roles/<role>/` with the files every role has: `meta/argument_specs.yml`, `meta/main.yml`, `defaults/main.yml`, `vars/main.yml`,
+   `tasks/main.yml` importing `preflight.yml` first, and a `README.md` that links to the usage guide. The [Architecture][architecture] describes what
+   each holds.
+2. Create `extensions/molecule/<role>/` with an empty-but-licensed `molecule.yml`, a `converge.yml` that includes `adnoctem.webservers.<role>`, and a
+   `verify.yml` that checks the result on the system and that the role refuses wrong input. Add a `prepare.yml`, and point `ansible.playbooks.prepare`
+   at it in `molecule.yml`, when the role needs a starting state.
+3. Give required secrets no default, and use synthetic values in the tests: no real address, name, password or hash.
+4. Document the user tasks in `docs/USAGE.md` and the design in `docs/ARCHITECTURE.md`, add the role to the README's table, and add its scope below.
+5. Run `make test SCENARIO=<role>` with both ansible-core releases.
+
+## ℹ️ Commit Message Format
+
+Commits follow [Conventional Commits][conventional_commits], with one addition: the body opens with objective bullet points. Every line wraps at 72
+columns.
+
+```text
+<type>(<scope>): <summary>
+
+- <objective change>
+- <objective change>
+
+<one objective paragraph: why the change was needed>
+
+Fixes #<issue>
+BREAKING CHANGE: <what breaks and how to migrate>
 ```
-DEPRECATED: <what is deprecated>
-<BLANK LINE>
-<deprecation description + recommended update path>
-<BLANK LINE>
-<BLANK LINE>
-Closes #<pr number>
-```
 
-Breaking Change section should start with the phrase "BREAKING CHANGE: " followed by a summary of the breaking change, a
-blank line, and a detailed description of the breaking change that also includes migration instructions.
+### Header
 
-Similarly, a Deprecation section should start with "DEPRECATED: " followed by a short description of what is deprecated,
-a blank line, and a detailed description of the deprecation that also mentions the recommended update path.
+The type is lowercase, the summary imperative and lowercase, with no trailing period.
 
-### Revert commits
+| Type       | Use                                  |
+| ---------- | ------------------------------------ |
+| `feat`     | A new feature                        |
+| `fix`      | A bug fix                            |
+| `docs`     | Documentation only                   |
+| `refactor` | A change that neither fixes nor adds |
+| `test`     | Tests only                           |
+| `build`    | The build system or dependencies     |
+| `ci`       | The CI configuration                 |
+| `chore`    | Anything else that does not release  |
 
-If the commit reverts a previous commit, it should begin with `revert:`, followed by the header of the reverted commit.
+The type decides the release: `feat` releases a minor version and `fix` a patch, and while the project is 0.x a breaking change releases a minor version.
+Split mixed work into separate commits.
 
-The content of the commit message body should contain:
+### Scopes
 
-* information about the SHA of the commit being reverted in the following format: `This reverts commit <SHA>`,
-* a clear description of the reason for reverting the commit message.
+| Scope      | Covers                                                                 |
+| ---------- | ---------------------------------------------------------------------- |
+| `nginx`    | The `nginx` role and its scenario                                      |
+| `apache`   | The `apache` role and its scenario                                     |
+| `molecule` | The shared Molecule configuration, test systems and `default` scenario |
+| `deps`     | `pyproject.toml`, `uv.lock` and `tests/requirements.yml`               |
+| `actions`  | The workflows                                                          |
+| `release`  | Release tooling and `galaxy.yml`                                       |
 
----
-_This file is based on
-the [Angular Contribution Guidelines](https://github.com/angular/angular/blob/main/CONTRIBUTING.md?plain=1)_.
-It has been tweaked to use _this_ project's recommendations for commit scope etc..
+A change to the repository as a whole, such as a linter configuration, takes no scope.
+
+### Body
+
+Required for every type except `docs`. The bullets state what changed; the closing paragraph states why. Neither narrates how the change was found.
+
+### Footer
+
+Footers hold only `Fixes #<issue>` and `Closes #<issue>` references and `BREAKING CHANGE: <what breaks and how to migrate>`.
+
+## ✅ How to Contribute
+
+1. Open an issue describing the problem before a large change.
+2. Fork the repository and create a branch for one logical unit of work.
+3. Make the change, update the documentation in the same commit, and run the checks above.
+4. Open a pull request whose title is a valid commit header. Add commits rather than force-pushing while it is under review.
+
+<!-- File references -->
+
+[architecture]: ARCHITECTURE.md
+
+<!-- Third-party -->
+
+[precommit]: https://pre-commit.com/
+[bun]: https://bun.sh/
+[uv]: https://docs.astral.sh/uv/
+[docker]: https://docs.docker.com/engine/
+[libsh]: https://github.com/adnoctem/libsh
+[conventional_commits]: https://www.conventionalcommits.org/en/v1.0.0/
