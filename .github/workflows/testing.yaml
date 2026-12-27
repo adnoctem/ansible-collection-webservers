@@ -110,10 +110,8 @@ jobs:
   # because the workflow takes the tested commit as an input and refuses a
   # branch that has moved on since.
   #
-  # Dispatching is not releasing. Release does nothing unless
-  # ANSIBLE_COLLECTION_WEBSERVERS_RELEASE_ENABLED is `true` in the repository's
-  # Actions variables, so this is a no-op until somebody opens that gate
-  # deliberately.
+  # Dispatching is not always releasing: until the first version exists,
+  # Release reports that and publishes nothing.
   dispatch:
     name: Dispatch a release
     runs-on: ubuntu-latest

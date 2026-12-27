@@ -57,12 +57,20 @@
     },
     {
       "customType": "regex",
-      "description": "The libsh release the Release workflow installs, with the commit its tag points at, from which the installer is fetched. Both are updated together, so the installer and the library it installs are the same release.",
-      "managerFilePatterns": ["/^\\.github/workflows/release\\.yaml$/"],
-      "matchStrings": ["LIBSH_VERSION: (?<currentValue>[0-9][^\\s]*)\\s+LIBSH_COMMIT: (?<currentDigest>[0-9a-f]{40})"],
-      "datasourceTemplate": "github-tags",
+      "description": "The libsh version in every place that names it: the loader, the contributing guide, and workflows that install libsh together with the commit its tag points at.",
+      "managerFilePatterns": [
+        "/^scripts/libsh\\.sh$/",
+        "/^docs/CONTRIBUTING\\.md$/",
+        "/^\\.github/workflows/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "LIBSH_EXPECTED_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "\\[libsh\\]\\[libsh\\] (?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "LIBSH_VERSION: \"?(?<currentValue>\\d+\\.\\d+\\.\\d+)\"?\\s+LIBSH_COMMIT: (?<currentDigest>[0-9a-f]{40})"
+      ],
       "depNameTemplate": "adnoctem/libsh",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }
