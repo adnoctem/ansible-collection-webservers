@@ -43,6 +43,10 @@
           {
             "path": "dist/adnoctem-webservers-*.tar.gz",
             "label": "Collection archive"
+          },
+          {
+            "path": "dist/CHECKSUMS_SHA256.txt",
+            "label": "SHA-256 checksums"
           }
         ]
       }
