@@ -4,8 +4,8 @@
 
 ## ✏️ Planned Changes
 
-- [ ] Remove the Release workflow's `bootstrap` input once `v0.1.0` exists, and narrow the Checkov `CKV_GHA_7` suppression in `.github/linters/.checkov.yaml`
-      to the remaining `sha` input.
+- [ ] In a later update or review after first publication, retire the Release workflow's `bootstrap` input and narrow the Checkov `CKV_GHA_7`
+      suppression in `.github/linters/.checkov.yaml` to the remaining `sha` input.
 - [ ] Confirm on the first GitHub Actions run that the test systems boot on GitHub's runners as they do on Docker Desktop with WSL 2, and record the
       duration of a Molecule job.
 - [ ] Apply the collection from AWX once it runs, with the collection listed in the project's `collections/requirements.yml`.

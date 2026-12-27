@@ -138,12 +138,21 @@ virtual machines. A repository without such playbooks passes the job at once.
 `make build` builds `dist/adnoctem-webservers-<version>.tar.gz` with `ansible-galaxy collection build`; `build_ignore` in `galaxy.yml` leaves out
 the tests, the development tools and the contributor documents.
 
-A release is a GitHub release with that archive attached, made by the Release workflow with semantic-release once
-`ANSIBLE_COLLECTION_WEBSERVERS_RELEASE_ENABLED` is `true`. semantic-release works out the next version from the commits and hands it to
-`scripts/release-create.sh`, which refuses any version outside `0.x`, writes it into `galaxy.yml` and builds the archive; semantic-release then
-commits `galaxy.yml` and `CHANGELOG.md`. The script reads the collection's namespace and name from `galaxy.yml` and is the same in every
-`ansible-collection-*` repository. It is built on [libsh][libsh], which the Release workflow installs at a pinned version. The collection is not
-published to Ansible Galaxy.
+A release is a GitHub release with that archive and `CHECKSUMS_SHA256.txt` attached. Testing dispatches the Release workflow after a green
+push. Release checks for an existing version first: with none it publishes nothing and says so, and the first version, 0.1.0, is published by
+dispatching it by hand with `bootstrap`. After that, semantic-release works out the next version from the commits and hands it to
+`scripts/release-create.sh`, which refuses any version outside `0.x`, writes it into `galaxy.yml`, builds the archive and lists its checksum;
+semantic-release then commits `galaxy.yml` and `CHANGELOG.md`. The script reads the collection's namespace and name from `galaxy.yml` and is the
+same in every `ansible-collection-*` repository. It is built on [libsh][libsh], which the workflows clone at the pinned tag and check against the
+commit it points at. The collection is not published to Ansible Galaxy.
+
+### Signing keys
+
+`.github/signing-keys.txt` lists the apt signing keys the roles ship, with the vendor's `InRelease` file each has to verify and the URLs the vendor
+publishes it at. Every week the Signing keys workflow runs `scripts/keys-check.sh`, which checks that each shipped key still verifies the current
+`InRelease` file, as apt on a host does, compares its fingerprints and expiry dates with the published key, and warns when the signing key expires
+within 60 days. A published key that differs and verifies the repository is proposed in a pull request with both sets of fingerprints, for a person
+to review; a shipped key that no longer verifies fails the run. `make keys-check` runs the same check locally without changing anything.
 
 <!-- Third-party -->
 

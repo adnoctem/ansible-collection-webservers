@@ -7,16 +7,17 @@ How to build, test and change `ansible-collection-webservers`. Read the [Archite
 - [pre-commit][precommit] and [Bun][bun], for the hooks every commit runs.
 - [uv][uv], which installs the locked test tools and a Python between 3.13 and 3.14 if none is installed.
 - [Docker][docker], for the test systems. Docker Desktop with WSL 2 and Docker Engine on Linux both work.
-- [libsh][libsh] 0.8.0, for `scripts/release-create.sh`. Testing and building do not need it.
+- [libsh][libsh] 0.9.0, for the shell scripts, with `LIBSH_DIR` set to its `lib` directory. The Makefile works without it and then prints plain text.
+- curl, gpg and gpgv, for `make keys-check`.
 
-The release script takes its option parsing, logging and prerequisite checks from libsh and finds it through `LIBSH_DIR`. It reports a missing or
-incompatible installation itself. Install the pinned release rather than `main`, because libsh is 0.x and its minor releases may break compatibility;
-the Release workflow installs the same version:
+The scripts in `scripts/` load libsh through `scripts/libsh.sh`, which names the version and stops with a message when `LIBSH_DIR` is unset or a
+function is missing. `scripts/release-create.sh` also needs libsh's `release` extension, which a clone of the release has beside `lib/`. Clone the
+tag the loader names, as the workflows do, rather than `main`, because libsh is 0.x and its minor releases may break compatibility:
 
 ```shell
-curl -fsSL https://raw.githubusercontent.com/adnoctem/libsh/v0.8.0/bin/install | bash -s -- --version v0.8.0
-export PATH="${HOME}/.local/bin:${PATH}"
-export LIBSH_DIR="$(libman path)"
+version=$(sed -n 's/^LIBSH_EXPECTED_VERSION=//p' scripts/libsh.sh)
+git clone --quiet --depth 1 --branch "v${version}" https://github.com/adnoctem/libsh.git "${HOME}/.local/share/libsh-${version}"
+export LIBSH_DIR="${HOME}/.local/share/libsh-${version}/lib"
 scripts/release-create.sh --check-prerequisites
 ```
 
@@ -28,7 +29,7 @@ scripts/release-create.sh --check-prerequisites
 | `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role |
 | `tests/requirements.yml` | The collections the tests need                                         |
 | `tests/runner/`          | Playbooks that only a GitHub-hosted runner may run                     |
-| `scripts/`               | Release tooling                                                        |
+| `scripts/`               | Release tooling, the signing key check and the libsh loader            |
 | `docs/`                  | The documents, this one included                                       |
 | `.github/`               | Workflows, linter configuration and the Renovate configuration         |
 
@@ -38,15 +39,16 @@ Run `make help` for every target. `make env` sets up the development environment
 linting and formatting hooks. Before committing, run `pre-commit run --all-files`, and run it again after a hook modifies files until two runs in a row are
 clean.
 
-| Task                                         | Command                                               |
-| -------------------------------------------- | ----------------------------------------------------- |
-| Install the test tools and the Git hook      | `make env`                                            |
-| Test every scenario with ansible-core 2.22   | `make test`                                           |
-| Test one scenario with ansible-core 2.21     | `make test SCENARIO=nginx ANSIBLE_CORE=2.21`          |
-| Test every scenario on every tested release  | `make test-all`                                       |
-| Build the collection archive into `dist/`    | `make build`                                          |
-| Run `tests/runner/`, on a GitHub runner only | `make test-runner`                                    |
-| Check a release without changing anything    | `scripts/release-create.sh --version 0.2.0 --dry-run` |
+| Task                                               | Command                                               |
+| -------------------------------------------------- | ----------------------------------------------------- |
+| Install the test tools and the Git hook            | `make env`                                            |
+| Test every scenario with ansible-core 2.22         | `make test`                                           |
+| Test one scenario with ansible-core 2.21           | `make test SCENARIO=nginx ANSIBLE_CORE=2.21`          |
+| Test every scenario on every tested release        | `make test-all`                                       |
+| Build the collection archive into `dist/`          | `make build`                                          |
+| Run `tests/runner/`, on a GitHub runner only       | `make test-runner`                                    |
+| Check a release without changing anything          | `scripts/release-create.sh --version 0.2.0 --dry-run` |
+| Compare the shipped signing keys with the vendors' | `make keys-check`                                     |
 
 A scenario starts its containers, `molecule-<scenario>-<system>`, and removes them with their volumes at the end, also when it fails. `make test`
 keeps everything Ansible and Molecule install in `.cache/`; `make teardown` deletes it with `.venv/`. The first run pulls the three test images,

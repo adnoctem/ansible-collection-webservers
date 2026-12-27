@@ -15,6 +15,7 @@ reverse proxies on Debian and Ubuntu. It is MIT licensed. This file records what
 | Test one role                     | `make test SCENARIO=<role>`                     |
 | Test on every tested ansible-core | `make test-all`                                 |
 | Build the collection archive      | `make build`                                    |
+| Check the shipped signing keys    | `make keys-check`                               |
 | Runner tests (GitHub runner only) | `make test-runner`, in CI only                  |
 | Remove the environment            | `make teardown`                                 |
 | Full gate before a commit         | `pre-commit run --all-files`                    |
@@ -35,6 +36,17 @@ Run the full gate before every commit and run it again after a hook modifies fil
 - American English throughout.
 - The five `ansible-collection-*` repositories share everything that is not specific to their roles: documents, linters, hooks, workflows,
   Makefile and the Molecule setup. Keep a change to the shared parts identical in form, so that it can be carried to the others.
+
+## Readable code
+
+A person has to be able to read and audit everything here.
+
+- Write for the next reader. Plain beats clever, and nothing is abstracted before a second use needs it.
+- One function does one thing, and its name says what. Nest at most three levels deep and return early.
+- Comments explain why, not what.
+- Keep changes small enough to review in one sitting. Nothing is merged until a person has read and understood it.
+- Indent with two spaces in data, configuration, shell and web files, and with four in other programming languages. Use tabs only where a tool requires them.
+- For everything else, follow the Google Style Guides, or the language's community standard where Google has none.
 
 ## Testing rules
 
@@ -66,7 +78,7 @@ Run the full gate before every commit and run it again after a hook modifies fil
 | `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role                      |
 | `tests/requirements.yml` | The collections the tests need                                                              |
 | `tests/runner/`          | Playbooks that only a GitHub-hosted runner may run                                          |
-| `scripts/`               | Release tooling                                                                             |
+| `scripts/`               | Release tooling, the signing key check and the libsh loader                                 |
 | `docs/`                  | Usage guide, architecture, contributing guidelines, security policy, code of conduct, TODOs |
 | `.github/`               | Workflows, linter configuration and the Renovate configuration                              |
 | `secrets/`               | Local-only material; gitignored and never read into commits                                 |
