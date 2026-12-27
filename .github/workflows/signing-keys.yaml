@@ -1,0 +1,104 @@
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+name: Signing keys
+
+# Checks every week that the apt signing keys the roles ship still verify their
+# vendors' repositories and match the keys the vendors publish. A changed key
+# becomes a pull request for a person to review; nothing is merged here. A key
+# that no longer verifies fails the run.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch: {}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: "ansible-collection-webservers-signing-keys"
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the shipped signing keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the branch of the pull request
+      pull-requests: write # open or update the pull request
+    env:
+      BRANCH: signing-keys/update
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # scripts/keys-check.sh is a libsh consumer. The tag is cloned and its
+      # commit compared with the pinned one, so a moved tag is refused.
+      - name: Set up libsh
+        env:
+          # The release and the commit its tag points at; Renovate updates
+          # both together.
+          LIBSH_VERSION: 0.9.0
+          LIBSH_COMMIT: 7cf21b6a1eadb1719c79b9f212955a487aa43260
+        run: |
+          git clone --quiet --depth 1 --branch "v${LIBSH_VERSION}" https://github.com/adnoctem/libsh.git "${RUNNER_TEMP}/libsh"
+          head="$(git -C "${RUNNER_TEMP}/libsh" rev-parse HEAD)"
+          if [[ "${head}" != "${LIBSH_COMMIT}" ]]; then
+            echo "::error::libsh v${LIBSH_VERSION} points at ${head}, not at the pinned ${LIBSH_COMMIT}." >&2
+            exit 1
+          fi
+          echo "LIBSH_DIR=${RUNNER_TEMP}/libsh/lib" >>"${GITHUB_ENV}"
+
+      # The script exits with 3 when a vendor's key differs, and with 1 when a
+      # key no longer verifies; both still open the pull request below.
+      - name: Compare the keys with the vendors'
+        id: check
+        run: |
+          status=0
+          scripts/keys-check.sh --update --report "${RUNNER_TEMP}/keys.md" || status=$?
+          cat "${RUNNER_TEMP}/keys.md" >>"${GITHUB_STEP_SUMMARY}"
+          if [[ "${status}" == 2 ]]; then
+            exit 2
+          fi
+          echo "status=${status}" >>"${GITHUB_OUTPUT}"
+
+      - name: Propose the published keys in a pull request
+        if: ${{ steps.check.outputs.status != '0' }}
+        env:
+          GH_TOKEN: ${{ secrets.ANC_GITHUB_TOKEN || github.token }}
+        run: |
+          if git diff --quiet -- roles; then
+            echo "No key was written, so there is nothing to propose."
+            exit 0
+          fi
+
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "${BRANCH}"
+          git add -- roles
+          git commit --quiet \
+            --message "fix: update the vendors' apt signing keys" \
+            --message "- write the keys the vendors publish now into the roles" \
+            --message "The shipped keys differ from the ones the vendors publish now."
+          git push --force --quiet origin "HEAD:refs/heads/${BRANCH}"
+
+          if [[ -n "$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[].number')" ]]; then
+            gh pr edit "${BRANCH}" --body-file "${RUNNER_TEMP}/keys.md"
+          else
+            gh pr create --head "${BRANCH}" --base "${GITHUB_REF_NAME}" \
+              --title "fix: update the vendors' apt signing keys" \
+              --body-file "${RUNNER_TEMP}/keys.md"
+          fi
+
+      - name: Fail when a shipped key no longer verifies
+        if: ${{ steps.check.outputs.status == '1' }}
+        run: |
+          echo "::error::A shipped key no longer verifies its vendor's repository, or could not be checked. The summary names it." >&2
+          exit 1

@@ -1,0 +1,6 @@
+# The apt signing keys the roles ship, and where their vendors publish them.
+# scripts/keys-check.sh checks them, every week in the Signing keys workflow.
+#
+# One key per line: the key file, an InRelease file the key has to verify,
+# and the URLs the vendor publishes the key at.
+roles/nginx/files/nginx.asc https://nginx.org/packages/mainline/debian/dists/trixie/InRelease https://nginx.org/keys/nginx_signing.key
