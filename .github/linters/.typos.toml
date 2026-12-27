@@ -12,3 +12,8 @@ extend-exclude = ["*.asc"]
 # Collective, not a misspelling of AND.
 ANC = "ANC"
 ANC_GITHUB_TOKEN = "ANC_GITHUB_TOKEN"
+
+[default.extend-words]
+# gpg --with-colons names its fingerprint records fpr, which
+# scripts/keys-check.sh reads.
+fpr = "fpr"

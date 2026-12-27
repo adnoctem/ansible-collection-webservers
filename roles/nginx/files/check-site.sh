@@ -10,8 +10,8 @@
 set -eu
 
 if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
-	echo "Usage: ${0##*/} <file>" >&2
-	exit 2
+  echo "Usage: ${0##*/} <file>" >&2
+  exit 2
 fi
 
 dir=$(mktemp -d)
