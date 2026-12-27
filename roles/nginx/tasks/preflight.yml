@@ -28,6 +28,15 @@
       Move the sites into nginx_sites and remove the distribution's packages first. Nothing was changed.
     quiet: true
 
+- name: Stop if the change of branch would install an older nginx
+  ansible.builtin.assert:
+    that:
+      - not (__nginx_installed_branch == 'mainline' and nginx_branch == 'stable') or nginx_allow_downgrade
+    fail_msg: >-
+      This host runs nginx {{ __nginx_installed_version }} from the mainline branch, and nginx_branch is stable, which
+      installs an older nginx. Set nginx_allow_downgrade to true to make that move. Nothing was changed.
+    quiet: true
+
 - name: Stop if site names repeat
   ansible.builtin.assert:
     that:

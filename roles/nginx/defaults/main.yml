@@ -6,6 +6,9 @@
 # nginx recommends, or stable.
 nginx_apt_repository_url: https://nginx.org/packages
 nginx_branch: mainline
+# Moving a host from mainline to stable installs an older nginx, which the
+# role does only when this is true.
+nginx_allow_downgrade: false
 nginx_apt_signing_key: "{{ lookup('ansible.builtin.file', 'nginx.asc') }}"
 
 nginx_worker_processes: auto

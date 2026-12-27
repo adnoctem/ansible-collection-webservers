@@ -27,6 +27,14 @@ argument_specs:
         default: mainline
         description:
           - The nginx branch to install. nginx recommends V(mainline), which receives every fix first.
+          - On a host with nginx.org's nginx from the other branch, the role installs the newest version of this branch
+            and restarts nginx.
+      nginx_allow_downgrade:
+        type: bool
+        default: false
+        description:
+          - Allow the move from V(mainline) to V(stable), which installs an older nginx. Without it the role stops
+            before any change.
       nginx_apt_signing_key:
         type: str
         default: The key in the role's files/nginx.asc

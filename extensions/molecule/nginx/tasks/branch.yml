@@ -1,0 +1,45 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Included by ../verify.yml for each move between nginx's branches.
+- name: Apply the role with the branch {{ __verify_branch['branch'] }}
+  ansible.builtin.include_role:
+    name: adnoctem.webservers.nginx
+  vars:
+    nginx_branch: "{{ __verify_branch['branch'] }}"
+    nginx_allow_downgrade: "{{ __verify_branch['allow_downgrade'] }}"
+
+- name: Read the installed nginx package
+  ansible.builtin.command:
+    argv: [dpkg-query, --show, "--showformat=${Version}", nginx]
+  register: __verify_branch_package
+  changed_when: false
+
+- name: Read nginx's main process
+  ansible.builtin.command: # noqa: command-instead-of-module
+    argv: [systemctl, show, --property=MainPID, --value, nginx.service]
+  register: __verify_branch_pid
+  changed_when: false
+
+# The link ends in " (deleted)" while the process still runs the binary
+# the package replaced.
+- name: Read the binary nginx's main process runs
+  ansible.builtin.command:
+    argv: [readlink, "/proc/{{ __verify_branch_pid.stdout }}/exe"]
+  register: __verify_branch_exe
+  changed_when: false
+
+- name: Request the proxied site
+  ansible.builtin.uri:
+    url: http://app.example/after-the-move
+    return_content: true
+  register: __verify_branch_site
+
+- name: Check the branch of the installed and the running nginx
+  ansible.builtin.assert:
+    that:
+      - (__verify_branch_package.stdout.split('.')[1] | int) % 2 == (1 if __verify_branch['branch'] == 'mainline' else 0)
+      - __verify_branch_exe.stdout == '/usr/sbin/nginx'
+      - __verify_branch_site.json.path == '/after-the-move'
+    quiet: true

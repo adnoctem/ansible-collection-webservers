@@ -19,7 +19,7 @@
   ansible.builtin.deb822_repository:
     name: nginx
     types: deb
-    uris: "{{ nginx_apt_repository_url }}{{ '/mainline' if nginx_branch == 'mainline' else '' }}/{{ ansible_facts['distribution'] | lower }}"
+    uris: "{{ __nginx_repository_uri }}"
     suites: "{{ ansible_facts['distribution_release'] }}"
     components: nginx
     signed_by: "{{ nginx_apt_signing_key }}"
@@ -40,6 +40,51 @@
     group: root
     mode: "0644"
   register: __nginx_preferences
+
+# apt keeps the installed nginx when the other branch's repository is
+# added, so the move installs the newest version the new one offers.
+- name: Move nginx to the chosen branch
+  when: __nginx_switch_branch | bool
+  vars:
+    # apt-cache madison lists the newest version first, as
+    # "nginx | <version> | <repository> <suite>/<component> ...".
+    __nginx_branch_versions: >-
+      {{ __nginx_madison.stdout_lines | map('split', '|') | map('map', 'trim') | map('list')
+         | selectattr(2, 'match', (__nginx_repository_uri | regex_escape) ~ ' ') | map(attribute=1) | list }}
+  block:
+    - name: Update the package lists
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: List the versions of nginx apt can install
+      ansible.builtin.command:
+        argv: [apt-cache, madison, nginx]
+      register: __nginx_madison
+      changed_when: false
+
+    - name: Stop if the chosen branch offers no nginx for this release
+      ansible.builtin.assert:
+        that:
+          - __nginx_branch_versions | length > 0
+        fail_msg: >-
+          {{ __nginx_repository_uri }} offers no nginx for {{ ansible_facts['distribution_release'] }}. The installed
+          nginx {{ __nginx_installed_version }} was left in place.
+        quiet: true
+
+    - name: Install the newest nginx of the chosen branch
+      ansible.builtin.apt:
+        name: "nginx={{ __nginx_branch_versions | first }}"
+        allow_downgrade: "{{ nginx_allow_downgrade }}"
+      register: __nginx_branch_install
+
+    # The new binary runs only after a restart, which takes place before
+    # the configuration is written so that nginx -t checks it with the
+    # version that serves it.
+    - name: Restart nginx on the new version # noqa: no-handler
+      ansible.builtin.systemd_service:
+        name: nginx.service
+        state: restarted
+      when: __nginx_branch_install is changed
 
 - name: Install nginx
   ansible.builtin.apt:

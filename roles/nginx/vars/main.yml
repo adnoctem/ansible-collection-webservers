@@ -14,6 +14,19 @@ __nginx_conf_dir: /etc/nginx
 __nginx_sites_dir: /etc/nginx/conf.d
 __nginx_check_site: /usr/local/sbin/ansible-nginx-check-site
 
+# The repository of the chosen branch, as apt names it.
+__nginx_repository_uri: >-
+  {{ nginx_apt_repository_url }}{{ '/mainline' if nginx_branch == 'mainline' else '' }}/{{ ansible_facts['distribution'] | lower }}
+
+# nginx numbers mainline releases with an odd minor version and stable
+# releases with an even one. Empty while nginx is not installed.
+__nginx_installed_version: >-
+  {{ ansible_facts['packages']['nginx'][0]['version'] if 'nginx' in ansible_facts['packages'] else '' }}
+__nginx_installed_branch: >-
+  {{ '' if __nginx_installed_version == ''
+     else ('mainline' if (__nginx_installed_version.split('.')[1] | int) % 2 == 1 else 'stable') }}
+__nginx_switch_branch: "{{ __nginx_installed_branch not in ['', nginx_branch] }}"
+
 # The packages of the distribution's nginx, whose layout differs from
 # nginx.org's and which nginx.org's package replaces.
 __nginx_distribution_packages:

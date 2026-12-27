@@ -135,7 +135,25 @@ nginx_sites:
 
 ### Choose nginx's branch
 
-`nginx_branch: stable` installs nginx.org's stable branch instead of mainline, which nginx recommends.
+The role installs nginx.org's mainline branch, which nginx recommends. Set `nginx_branch` to `stable` for the stable branch,
+in the inventory or where the role is applied:
+
+```yaml
+- name: Serve the sites
+  hosts: web
+  become: true
+  roles:
+    - role: adnoctem.webservers.nginx
+      vars:
+        nginx_branch: stable
+```
+
+On a host that already runs nginx.org's nginx from the other branch, the role installs the newest version of the chosen branch
+and restarts nginx before it writes the configuration. The restart closes open connections.
+
+A move from mainline to stable installs an older nginx, so the role stops before any change unless
+`nginx_allow_downgrade: true` is set as well. Remove that setting after the move: the role installs a stable version only
+when the branch changes, so it is not needed again.
 
 ## Troubleshooting and recovery
 
@@ -143,6 +161,11 @@ nginx_sites:
 
 `Stop unless the host runs a supported release with systemd` names the system it found. The roles support only the systems in
 [Get started][get_started]; on any other they stop before changing anything.
+
+### The nginx role stops before installing an older nginx
+
+The host runs mainline and `nginx_branch` is `stable`. Set `nginx_allow_downgrade: true` for that run to make the move, as
+[Choose nginx's branch](#choose-nginxs-branch) describes, or set `nginx_branch: mainline`.
 
 ### The nginx role stops because the distribution's nginx is installed
 

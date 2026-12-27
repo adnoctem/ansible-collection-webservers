@@ -175,3 +175,37 @@
       loop_control:
         loop_var: __verify_sites
         label: "{{ __verify_sites[0]['name'] }}"
+
+- name: Verify the moves between nginx's branches
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Apply the role with the stable branch without allowing the downgrade
+      block:
+        - name: Apply the role
+          ansible.builtin.include_role:
+            name: adnoctem.webservers.nginx
+          vars:
+            nginx_branch: stable
+
+        - name: Fail because the role installed an older nginx
+          ansible.builtin.fail:
+            msg: The role moved nginx to an older version without nginx_allow_downgrade.
+      rescue:
+        - name: Check that the role stopped before the downgrade
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if the change of branch would install an older nginx'
+            fail_msg: The role stopped at "{{ ansible_failed_task['name'] }}" instead.
+            quiet: true
+
+    - name: Move to the stable branch and back to mainline
+      ansible.builtin.include_tasks: tasks/branch.yml
+      loop:
+        - branch: stable
+          allow_downgrade: true
+        - branch: mainline
+          allow_downgrade: false
+      loop_control:
+        loop_var: __verify_branch
+        label: "{{ __verify_branch['branch'] }}"
