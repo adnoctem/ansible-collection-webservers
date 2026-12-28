@@ -15,5 +15,15 @@
 # When a later review retires `bootstrap`, narrow this suppression to
 # `sha` alone. Checkov cannot skip one check for one file, so it
 # is skipped repository-wide.
+#
+# CKV2_ANSIBLE_3 wants a `rescue` in every block. Here an error has to stop the
+# role, and a `rescue` would hide it.
 skip-check:
   - CKV_GHA_7
+  - CKV2_ANSIBLE_3
+
+# The tests use plain HTTP between containers and made-up secrets. Gitleaks
+# still checks them for real ones.
+skip-path:
+  - extensions/molecule/
+  - tests/

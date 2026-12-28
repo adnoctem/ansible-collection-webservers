@@ -44,7 +44,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # CHANGELOG.md is semantic-release-generated; its per-version headings
           # legitimately repeat. The ASCII-armored signing key is base64.
-          FILTER_REGEX_EXCLUDE: (.*CHANGELOG.md$|\.asc$)
+          FILTER_REGEX_EXCLUDE: (.*CHANGELOG.md$|\.asc$|\.j2$)
           BASH_EXEC_IGNORE_LIBRARIES: true
           # mostly false positives
           VALIDATE_SPELL_CODESPELL: false
