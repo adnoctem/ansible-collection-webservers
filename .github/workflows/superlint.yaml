@@ -23,6 +23,7 @@ jobs:
   lint:
     name: Super-Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read
@@ -52,3 +53,9 @@ jobs:
           # Prettier is authoritative
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
+          # The pre-commit hooks own formatting, with their own versions and
+          # options. This image bundles other versions and does not know them.
+          VALIDATE_JSON_PRETTIER: false
+          VALIDATE_MARKDOWN_PRETTIER: false
+          VALIDATE_YAML_PRETTIER: false
+          VALIDATE_SHELL_SHFMT: false
