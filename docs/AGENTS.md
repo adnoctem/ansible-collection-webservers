@@ -34,7 +34,7 @@ Run the full gate before every commit and run it again after a hook modifies fil
 - Documents describe the project as it is. Maintainer history and decision narratives do not belong in this repository.
 - Keep user procedures together in `docs/USAGE.md`. Link to the relevant heading from the README and update the guide with the behavior.
 - American English throughout.
-- The five `ansible-collection-*` repositories share everything that is not specific to their roles: documents, linters, hooks, workflows,
+- The `ansible-collection-*` repositories share everything that is not specific to their roles: documents, linters, hooks, workflows,
   Makefile and the Molecule setup. Keep a change to the shared parts identical in form, so that it can be carried to the others.
 
 ## Readable code
@@ -72,13 +72,13 @@ A person has to be able to read and audit everything here.
 
 ## Layout
 
-| Path                     | Holds                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `roles/`                 | One directory per role                                                                      |
-| `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role                      |
-| `tests/requirements.yml` | The collections the tests need                                                              |
-| `tests/runner/`          | Playbooks that only a GitHub-hosted runner may run                                          |
-| `scripts/`               | Release tooling, the signing key check and the libsh loader                                 |
-| `docs/`                  | Usage guide, architecture, contributing guidelines, security policy, code of conduct, TODOs |
-| `.github/`               | Workflows, linter configuration and the Renovate configuration                              |
-| `secrets/`               | Local-only material; gitignored and never read into commits                                 |
+| Path                     | Holds                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `roles/`                 | One directory per role                                                                                   |
+| `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role                                   |
+| `tests/requirements.yml` | The collections the tests need                                                                           |
+| `tests/runner/`          | Playbooks that only a GitHub-hosted runner may run                                                       |
+| `scripts/`               | Release tooling, the signing key check and the libsh loader                                              |
+| `docs/`                  | Usage and upgrade guides, architecture, contributing guidelines, security policy, code of conduct, TODOs |
+| `.github/`               | Workflows, linter configuration and the Renovate configuration                                           |
+| `secrets/`               | Local-only material; gitignored and never read into commits                                              |

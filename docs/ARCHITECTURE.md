@@ -6,18 +6,18 @@ runtime dependencies on other collections.
 
 ## Repository Layout
 
-| Path                     | Holds                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `roles/`                 | One directory per role                                                                         |
-| `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role                         |
-| `tests/requirements.yml` | The collections the tests need and the roles do not                                            |
-| `tests/runner/`          | Playbooks that test on a GitHub-hosted runner what containers cannot                           |
-| `meta/runtime.yml`       | The oldest ansible-core release the collection supports                                        |
-| `galaxy.yml`             | The collection's name, version and what its archive leaves out                                 |
-| `scripts/`               | `release-create.sh`, which writes the release version and builds the archive                   |
-| `pyproject.toml`         | The test tools and the tested ansible-core releases, locked in `uv.lock`                       |
-| `docs/`                  | Usage guide, architecture, contributing guidelines, security policy, code of conduct and TODOs |
-| `.github/`               | Workflows, linter configuration and the Renovate configuration                                 |
+| Path                     | Holds                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `roles/`                 | One directory per role                                                                                              |
+| `extensions/molecule/`   | The Molecule configuration, the test systems and one scenario per role                                              |
+| `tests/requirements.yml` | The collections the tests need and the roles do not                                                                 |
+| `tests/runner/`          | Playbooks that test on a GitHub-hosted runner what containers cannot                                                |
+| `meta/runtime.yml`       | The oldest ansible-core release the collection supports                                                             |
+| `galaxy.yml`             | The collection's name, version and what its archive leaves out                                                      |
+| `scripts/`               | The libsh loader, `release-create.sh`, which writes the release version and builds the archive, and `keys-check.sh` |
+| `pyproject.toml`         | The test tools and the tested ansible-core releases, locked in `uv.lock`                                            |
+| `docs/`                  | Usage and upgrade guides, architecture, contributing guidelines, security policy, code of conduct and TODOs         |
+| `.github/`               | Workflows, linter configuration and the Renovate configuration                                                      |
 
 ## Roles
 
