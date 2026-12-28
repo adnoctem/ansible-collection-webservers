@@ -29,6 +29,7 @@ jobs:
   lint:
     name: Lint all code with 'pre-commit'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read
@@ -115,6 +116,7 @@ jobs:
   dispatch:
     name: Dispatch a release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [lint, molecule, runner]
     # A skipped job is not a failure, so every job in `needs` is required to
     # have succeeded rather than merely not to have failed.

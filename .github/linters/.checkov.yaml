@@ -10,10 +10,10 @@
 #              the job refuses to continue when it does not match HEAD.
 #   bootstrap  publishes exactly 0.1.0, because semantic-release cannot
 #              produce a first release with no tag to measure from. It is
-#              guarded to main with no existing v* tags.
+#              guarded to main with no existing vX.Y.Z tags.
 #
-# `bootstrap` is removed once 0.1.0 exists, and this suppression narrows to
-# `sha` alone when it goes. Checkov cannot skip one check for one file, so it
+# When a later review retires `bootstrap`, narrow this suppression to
+# `sha` alone. Checkov cannot skip one check for one file, so it
 # is skipped repository-wide.
 skip-check:
   - CKV_GHA_7
